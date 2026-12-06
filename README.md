@@ -42,6 +42,7 @@ docs/
   adr/                  Architecture decision records
   ci-cd.md              The Jenkins pipeline, its stages, the secrets
   inventory.md          The device inventory and the rendering rules
+  planned-checks.md     The checks that are planned per device class
   runbooks/             Server setup and operations
 nagios/
   conf.d/               Nagios object configuration, mounted into the container
