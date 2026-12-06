@@ -128,6 +128,12 @@ NAGIOS_ENV_FILE=.env NAGIOS_IMAGE=hmd621/nagios-core:ci docker compose -p hmd621
 
 The last command runs `nagios -v` in a throwaway container and ends with `Total Errors: 0`. The details and the Jenkins job setup are in [docs/ci-cd.md](../ci-cd.md).
 
+The pipeline reads the same `docker/.env` that the manual deployment uses, by the path set in the `Jenkinsfile` as `NAGIOS_ENV_FILE`. It only checks that the file exists, it never reads the values. Keep the file readable by the Jenkins user only:
+
+```bash
+chmod 600 ~/HMD621_monitoring/docker/.env
+```
+
 The Compose project name is pinned to `hmd621_monitoring`, so the container and the volume keep their names regardless of the directory the commands are run from. On a host that already ran the project under the old directory name, the state volume `nagios-var` is created under the new name and the old one stays behind as an unused volume. Remove it after the next deployment if it is no longer needed:
 
 ```bash

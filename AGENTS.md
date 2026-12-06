@@ -104,7 +104,7 @@ Create and maintain skills according to the Agent Skills specification at https:
 
 - The `Jenkinsfile` builds the image and validates the object configuration. It never deploys and never touches the production container.
 - Every change to `nagios/conf.d/*.cfg` has to pass `nagios -v`. The pipeline runs it in a throwaway container with `docker compose run --rm --no-deps nagios validate`.
-- The pipeline takes the secrets from the Jenkins credential store, writes them to a temporary file with mode 0600, and removes the file after the run. Never write a secret value into the `Jenkinsfile`, the Compose file, or the repository.
+- The pipeline takes the secrets from a file on the monitoring host, outside the Jenkins workspace, and only checks that the file exists. It never reads the values. The only secrets in the Jenkins credential store are the Telegram token and the chat id of the build notification. Never write a secret value into the `Jenkinsfile`, the Compose file, or the repository.
 - The pipeline builds into the tag `hmd621/nagios-core:ci`. The production tag `hmd621/nagios-core:4.5.14` stays untouched.
 - Compose variables: `NAGIOS_ENV_FILE` points to the secret file, `NAGIOS_IMAGE` to the image tag. A manual deployment uses the defaults, `docker/.env` and `hmd621/nagios-core:4.5.14`.
 - Details and the Jenkins job setup are in `docs/ci-cd.md`.

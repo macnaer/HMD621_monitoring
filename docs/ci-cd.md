@@ -11,16 +11,15 @@ is never touched by Jenkins, and the deployment stays a manual step of
 ## Pipeline stages
 
 1. Checkout the repository on the agent.
-2. Verify the agent: Docker and Docker Compose are installed, and curl is
-   available for the Telegram notification.
-3. Prepare the secrets. The values come from the Jenkins credential store and
-   are written to a temporary file with mode 0600.
-4. Validate the Compose file with `docker compose config -q`. The quiet flag
+2. Verify the agent: Docker and Docker Compose are installed, the secret file
+   exists and holds the required keys, and curl is available for the Telegram
+   notification.
+3. Validate the Compose file with `docker compose config -q`. The quiet flag
    keeps the secret values out of the build log.
-5. Build the image into the tag `hmd621/nagios-core:ci`. The production tag
+4. Build the image into the tag `hmd621/nagios-core:ci`. The production tag
    `hmd621/nagios-core:4.5.14` is not touched, so a manual deployment never
    picks up an image that was built by a pipeline run.
-6. Validate the Nagios configuration in a throwaway container with
+5. Validate the Nagios configuration in a throwaway container with
    `nagios -v`. The container is removed afterwards, the production container
    and its state are not affected.
 
@@ -44,34 +43,51 @@ fails the build before anything is deployed.
 ## Secrets during a pipeline run
 
 The secret values never reach the workspace, the command line or the build log.
+They stay in one file on the monitoring host, outside the Jenkins workspace, and
+the pipeline only checks that the file exists. It never reads the values.
 
-| Source | Value |
+The file is the same one that the manual deployment uses, `docker/.env` in the
+clone on the server. The path is set in the `Jenkinsfile`:
+
+```groovy
+NAGIOS_ENV_FILE = '/home/master/HMD621_monitoring/docker/.env'
+```
+
+Change it when the clone lives somewhere else, or point it at a dedicated file
+outside the workspace. The file holds one `KEY=value` pair per line:
+
+| Key | Content |
 | --- | --- |
-| Jenkins credential `NAGIOS_ADMIN_USER_MD621` | `NAGIOS_ADMIN_USER` |
-| Jenkins credential `NAGIOS_ADMIN_PASSWORD_MD621` | `NAGIOS_ADMIN_PASSWORD` |
-| Jenkins credential `SNMP_RO_COMMUNITY_MD621` | `SNMP_RO_COMMUNITY` |
-| `CERT_IP` in the pipeline | `CERT_IP` |
+| `NAGIOS_ADMIN_USER` | the Nagios web interface user |
+| `NAGIOS_ADMIN_PASSWORD` | the Nagios web interface password |
+| `CERT_IP` | the IP address that the monitoring host has |
+| `SNMP_RO_COMMUNITY` | the SNMPv2c read-only community of the router |
 
-The `Prepare secrets` stage creates the file with `mktemp`, so the name is
-unpredictable, and writes it with `umask 077`. The pipeline passes the path in
-`NAGIOS_ENV_FILE`, and the Compose file reads it from there:
+The `Verify agent` stage checks that the file exists and that it holds all four
+keys. The check prints the names of the missing keys, never their values.
+
+The Compose file reads the file from the path in `NAGIOS_ENV_FILE`:
 
 ```yaml
 env_file: ${NAGIOS_ENV_FILE:-.env}
 ```
 
-The file is removed in the `post` block, also when the build fails. The
-password must not contain a line break, it would break the file format.
+The only secrets in the Jenkins credential store are the Telegram token and the
+chat id of the build notification, see
+[Telegram build notifications](#telegram-build-notifications).
 
-The credential store holds the same values as `docker/.env` on the server.
-Keep both in place after a rotation, the pipeline never reads `docker/.env`.
+The secret file must be readable by the Jenkins user only:
+
+```sh
+chmod 600 /home/master/HMD621_monitoring/docker/.env
+```
 
 ## Compose variables
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `NAGIOS_ENV_FILE` | `.env` | Path of the secret file that Compose reads |
-| `NAGIOS_IMAGE` | `hmd621/nagios-core:4.5.14` | Image tag that the build and the run use |
+| `NAGIOS_ENV_FILE` | `.env` | Path of the secret file that Compose reads. The pipeline sets it to the file on the server |
+| `NAGIOS_IMAGE` | `hmd621/nagios-core:4.5.14` | Image tag that the build and the run use. The pipeline sets it to `hmd621/nagios-core:ci` |
 
 The project name is pinned in the Compose file (`name: hmd621_monitoring`), so
 the container and the volume keep their names regardless of the directory the
@@ -93,8 +109,9 @@ sudo mkdir -p /home/master/nagios/workspace
 sudo chown -R master:master /home/master/nagios
 ```
 
-The workspace holds no secrets, so the directory that keeps the production
-`docker/.env` must not be used as the workspace.
+The secret file is read by its path from the manual clone, not from the
+workspace. The workspace holds no secrets, so the directory that keeps the
+production `docker/.env` must not be used as the workspace.
 
 The image is compiled from source in the build stage. The build uses the CPU
 and the memory of the monitoring host, so schedule it outside the busy hours.
