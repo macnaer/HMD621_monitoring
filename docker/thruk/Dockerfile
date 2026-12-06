@@ -51,7 +51,11 @@ RUN sed -i '/thruk_cookie_auth\.include/d' /etc/apache2/sites-available/default-
 
 COPY thruk_local.conf /etc/thruk/thruk_local.conf
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
-RUN chmod +x /usr/local/bin/entrypoint.sh
+# COPY keeps the mode of the file from the build context, which depends on
+# the umask of the checkout. The fcgid process of the web server runs as
+# www-data and has to read the configuration, so the mode is set explicitly.
+RUN chmod +x /usr/local/bin/entrypoint.sh \
+ && chmod 644 /etc/thruk/thruk_local.conf
 
 EXPOSE 443
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
