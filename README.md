@@ -32,7 +32,7 @@ Jenkinsfile             Build and validation pipeline for the Jenkins agent
 .opencode/skills/       Project agent skills
 docker/
   docker-compose.yml    Nagios service definition
-  .env.example          Template for the server-side .env (never commit .env)
+  secrets/              Local secret files of the Compose stack (only README is committed)
   nagios/               Dockerfile, entrypoint, supervisord, check plugins
 docs/
   adr/                  Architecture decision records
@@ -60,6 +60,6 @@ The Jenkins pipeline: [docs/ci-cd.md](docs/ci-cd.md).
 
 ## Security
 
-- Never commit `.env` files, SNMP community strings, API tokens, chat IDs, passwords, or private keys.
-- Keep secrets on the server in `docker/.env`, which Git ignores.
+- Never commit SNMP community strings, API tokens, chat IDs, passwords, or private keys.
+- Keep secrets on the server in `docker/secrets/`, which Git ignores except for its README.
 - Use placeholders such as `<SNMP_RO_COMMUNITY>` in examples.

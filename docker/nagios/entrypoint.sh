@@ -1,11 +1,20 @@
 #!/bin/sh
 set -eu
 
+# The secrets reach the container as read-only files in /run/secrets. They are
+# kept outside the repository, see docker/secrets/README.md. A command
+# substitution strips the trailing newline, an empty file is caught below.
+
 # The mode validate prepares the resource file and validates the object
 # configuration. Apache and the core are not started, so the command can run
 # in a throwaway container while the production container is running.
 if [ "${1:-}" = "validate" ]; then
-  : "${SNMP_RO_COMMUNITY:?SNMP_RO_COMMUNITY must be set in docker/.env}"
+  if [ ! -f /run/secrets/snmp_community ]; then
+    echo "The secret file /run/secrets/snmp_community is missing" >&2
+    exit 1
+  fi
+  SNMP_RO_COMMUNITY="$(cat /run/secrets/snmp_community)"
+  : "${SNMP_RO_COMMUNITY:?SNMP_RO_COMMUNITY must not be empty}"
   RESOURCE_FILE=/usr/local/nagios/etc/resource.cfg
   printf '$USER1$=/usr/local/nagios/libexec\n$USER5$=%s\n' "$SNMP_RO_COMMUNITY" > "$RESOURCE_FILE"
   chown root:nagios "$RESOURCE_FILE"
@@ -14,10 +23,23 @@ if [ "${1:-}" = "validate" ]; then
   exit 0
 fi
 
-: "${NAGIOS_ADMIN_USER:?NAGIOS_ADMIN_USER must be set in docker/.env}"
-: "${NAGIOS_ADMIN_PASSWORD:?NAGIOS_ADMIN_PASSWORD must be set in docker/.env}"
-: "${CERT_IP:?CERT_IP must be set in docker/.env}"
-: "${SNMP_RO_COMMUNITY:?SNMP_RO_COMMUNITY must be set in docker/.env}"
+: "${NAGIOS_ADMIN_USER:?NAGIOS_ADMIN_USER must be set in the Compose environment}"
+: "${CERT_IP:?CERT_IP must be set in the Compose environment}"
+
+if [ ! -f /run/secrets/nagios_admin_password ]; then
+  echo "The secret file /run/secrets/nagios_admin_password is missing" >&2
+  exit 1
+fi
+NAGIOS_ADMIN_PASSWORD="$(cat /run/secrets/nagios_admin_password)"
+
+if [ ! -f /run/secrets/snmp_community ]; then
+  echo "The secret file /run/secrets/snmp_community is missing" >&2
+  exit 1
+fi
+SNMP_RO_COMMUNITY="$(cat /run/secrets/snmp_community)"
+
+: "${NAGIOS_ADMIN_PASSWORD:?NAGIOS_ADMIN_PASSWORD must not be empty}"
+: "${SNMP_RO_COMMUNITY:?SNMP_RO_COMMUNITY must not be empty}"
 
 HTPASSWD_FILE=/usr/local/nagios/etc/htpasswd.users
 htpasswd -B -b -c "$HTPASSWD_FILE" "$NAGIOS_ADMIN_USER" "$NAGIOS_ADMIN_PASSWORD"

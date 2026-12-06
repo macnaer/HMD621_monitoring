@@ -9,7 +9,7 @@ Run the commands as a user with `sudo` rights. Replace placeholders before runni
 
 ```bash
 sudo apt-get update
-sudo apt-get install -y ca-certificates curl git ufw
+sudo apt-get install -y ca-certificates curl git
 sudo install -m 0755 -d /etc/apt/keyrings
 sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
 sudo chmod a+r /etc/apt/keyrings/docker.asc
@@ -27,17 +27,9 @@ docker compose version
 
 If the Docker repository does not yet provide packages for this Ubuntu release, the `apt-get install` step fails. Send the error output before continuing.
 
-## 2. Firewall
+## 2. Network access
 
-Allow SSH and the web UI only from the admin network `10.7.0.0/16`. The SSH rule is added before `ufw enable` so the session stays open.
-
-```bash
-sudo ufw allow from 10.7.0.0/16 to any port 22 proto tcp
-sudo ufw allow from 10.7.0.0/16 to any port 443 proto tcp
-sudo ufw default deny incoming
-sudo ufw enable
-sudo ufw status verbose
-```
+This project manages no host firewall. The web interface is published on the address of the host in the admin network, `10.7.99.103:4433`, so the port is not reachable through the other interfaces of the host. Access beyond that is not filtered by this repository.
 
 ## 3. Get the repository
 
@@ -47,23 +39,23 @@ git clone https://github.com/macnaer/HMD621_monitoring.git
 cd HMD621_monitoring/docker
 ```
 
-## 4. Create the environment file
+## 4. Create the secret files
 
 ```bash
-cp .env.example .env
-chmod 600 .env
-nano .env
+cd ~/HMD621_monitoring/docker
+mkdir -p secrets
+chmod 700 secrets
+umask 077
+printf '%s' '<NAGIOS_ADMIN_PASSWORD>' > secrets/nagios_admin_password
+printf '%s' '<SNMP_RO_COMMUNITY>'    > secrets/snmp_community
+chmod 600 secrets/nagios_admin_password secrets/snmp_community
 ```
 
-Set `NAGIOS_ADMIN_PASSWORD` to a strong password. The `.env` file is ignored by Git and must stay on the server.
+Each file holds only the exact value on one line, without quotes and without a `KEY=` prefix. The directory is ignored by Git and must stay on the server. The SNMP community accepts letters, digits, periods, underscores, and hyphens. The format is documented in [secrets/README.md](../../docker/secrets/README.md).
 
-| Variable | Meaning |
-|---|---|
-| `TZ` | Container time zone |
-| `NAGIOS_ADMIN_USER` | Web UI login |
-| `NAGIOS_ADMIN_PASSWORD` | Web UI password (required) |
-| `CERT_IP` | IP address in the self-signed certificate |
-| `SNMP_RO_COMMUNITY` | SNMPv2c read-only community configured on the router |
+The remaining settings have defaults in the Compose file: `TZ` (`Europe/Kyiv`), `CERT_IP` (`10.7.99.103`), `NAGIOS_ADMIN_USER` (`nagiosadmin`). Override them in the `environment` of the Compose file if needed.
+
+**Migration from the old `.env`:** if the server still has `docker/.env`, copy the two values from it into the files above, then delete the file. Compose does not read `.env` anymore.
 
 ## 5. Build and start
 
@@ -83,17 +75,17 @@ Expected result: no errors in the summary.
 
 ## 7. Open the web UI
 
-From a host in `10.7.0.0/16`, open `https://10.7.99.103/nagios/`. The browser warns about the self-signed certificate. Check that the address matches `CERT_IP`, then accept the warning. Log in with `NAGIOS_ADMIN_USER` and `NAGIOS_ADMIN_PASSWORD`.
+From a host in `10.7.0.0/16`, open `https://10.7.99.103:4433/nagios/`. The browser warns about the self-signed certificate. Check that the address matches `CERT_IP`, then accept the warning. Log in with `NAGIOS_ADMIN_USER` and the password from `secrets/nagios_admin_password`.
 
 ## 6a. Check SNMP access to the router
 
 ```bash
 cd ~/HMD621_monitoring/docker
-docker compose exec nagios /usr/local/nagios/libexec/check_snmp -H 10.7.0.101 -P 2c -C "$(grep '^SNMP_RO_COMMUNITY=' .env | cut -d= -f2-)" -o .1.3.6.1.2.1.1.3.0
-docker compose exec nagios /usr/local/nagios/libexec/check_cisco_mem.sh 10.7.0.101 "$(grep '^SNMP_RO_COMMUNITY=' .env | cut -d= -f2-)" 85 95
+docker compose exec nagios /usr/local/nagios/libexec/check_snmp -H 10.7.0.101 -P 2c -C "$(cat secrets/snmp_community)" -o .1.3.6.1.2.1.1.3.0
+docker compose exec nagios /usr/local/nagios/libexec/check_cisco_mem.sh 10.7.0.101 "$(cat secrets/snmp_community)" 85 95
 ```
 
-Both commands must return `OK`. If the first one times out, check the router ACL and the route between `10.7.99.103` and `10.7.0.101`.
+Both commands must return `OK`. If the first one times out, check the router ACL and the route between `10.7.99.103` and `10.7.0.101`. The container leaves through the bridge network of the host, the requests are source-NATed to the address of the host, which is the address the router ACL permits.
 
 ## Updates
 
@@ -117,21 +109,22 @@ docker compose restart nagios
 
 A Jenkins pipeline builds the image and validates the object configuration. It never deploys, so the steps in this runbook stay the way to deploy.
 
-The pipeline needs the same checks without touching the running container:
+The pipeline needs the same checks without touching the running container. It uses its own Compose project, `hmd621_monitoring_ci`, so the validation container never touches the production volume:
 
 ```bash
 cd ~/HMD621_monitoring/docker
-NAGIOS_ENV_FILE=.env NAGIOS_IMAGE=hmd621/nagios-core:ci docker compose -p hmd621_monitoring config -q
-NAGIOS_ENV_FILE=.env NAGIOS_IMAGE=hmd621/nagios-core:ci docker compose -p hmd621_monitoring build
-NAGIOS_ENV_FILE=.env NAGIOS_IMAGE=hmd621/nagios-core:ci docker compose -p hmd621_monitoring run --rm --no-deps nagios validate
+NAGIOS_IMAGE=hmd621/nagios-core:ci docker compose -p hmd621_monitoring_ci config -q
+NAGIOS_IMAGE=hmd621/nagios-core:ci docker compose -p hmd621_monitoring_ci build
+NAGIOS_IMAGE=hmd621/nagios-core:ci docker compose -p hmd621_monitoring_ci run --rm --no-deps nagios validate
 ```
 
 The last command runs `nagios -v` in a throwaway container and ends with `Total Errors: 0`. The details and the Jenkins job setup are in [docs/ci-cd.md](../ci-cd.md).
 
-The pipeline reads the same `docker/.env` that the manual deployment uses, by the path set in the `Jenkinsfile` as `NAGIOS_ENV_FILE`. It only checks that the file exists, it never reads the values. Keep the file readable by the Jenkins user only:
+The pipeline reads the same secret files that the manual deployment uses, by the path set in the `Jenkinsfile` as `SECRETS_DIR`. It only checks that the files exist, it never reads the values. Keep the directory readable by the Jenkins user only:
 
 ```bash
-chmod 600 ~/HMD621_monitoring/docker/.env
+chmod 700 ~/HMD621_monitoring/docker/secrets
+chmod 600 ~/HMD621_monitoring/docker/secrets/*
 ```
 
 The Compose project name is pinned to `hmd621_monitoring`, so the container and the volume keep their names regardless of the directory the commands are run from. On a host that already ran the project under the old directory name, the state volume `nagios-var` is created under the new name and the old one stays behind as an unused volume. Remove it after the next deployment if it is no longer needed:
@@ -144,7 +137,8 @@ docker volume ls | grep nagios-var
 
 - View logs: `docker compose logs -f nagios`
 - Regenerate the certificate: `rm -f certs/nagios.crt certs/nagios.key`, then `docker compose restart nagios`
-- Change the password: edit `.env`, then run `docker compose up -d`
+- Change the password: write the new value into `secrets/nagios_admin_password`, then run `docker compose up -d --force-recreate`
+- The container exits with `The secret file ... is missing`: one of the files in `docker/secrets/` is absent or empty, see section 4
 
 ## Scope of this runbook
 

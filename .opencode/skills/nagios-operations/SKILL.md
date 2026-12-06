@@ -10,7 +10,7 @@ The operator runs these commands on the server. The agent has no server access a
 ## Preconditions
 
 - Run commands from `~/HMD621_monitoring/docker`, where `docker-compose.yml` lives.
-- `docker/.env` exists with permissions 600 and contains the variables from `.env.example`.
+- The secret files in `docker/secrets/` exist with permissions 600, see `docker/secrets/README.md`.
 - Update the repository with `git pull` before building.
 
 ## Procedures
@@ -23,7 +23,7 @@ The operator runs these commands on the server. The agent has no server access a
 | Validate configuration | `docker compose exec nagios /usr/local/nagios/bin/nagios -v /usr/local/nagios/etc/nagios.cfg` |
 | Validate without touching the running container | `docker compose run --rm --no-deps nagios validate` |
 | Restart after a valid change | `docker compose restart nagios` |
-| Change the admin password | Edit `NAGIOS_ADMIN_PASSWORD` in `.env`, then run `docker compose up -d` |
+| Change the admin password | Write the new value into `secrets/nagios_admin_password`, then run `docker compose up -d --force-recreate` |
 | Regenerate the certificate | `rm -f certs/nagios.crt certs/nagios.key`, then `docker compose restart nagios` |
 
 ## Planned: Thruk web UI
@@ -34,7 +34,7 @@ ADR 0002 (`docs/adr/0002-thruk-livestatus.md`) decides the UI stack: a separate 
 
 - Validate with `nagios -v` before every restart. Do not restart after a failed validation.
 - The container name is `hmd621-nagios`. Do not stop, remove, or change containers that this project does not own.
-- Never print `.env` values or the SNMP community in the chat. To check that a variable is set, use a command such as `grep -c '^SNMP_RO_COMMUNITY=' .env`.
+- Never print the values of the secret files or the SNMP community in the chat. To check that a file exists and is not empty, use a command such as `test -s secrets/snmp_community && echo present`.
 - The Jenkins pipeline builds and validates, it never deploys. See the `ci-cd` skill.
 
 ## Troubleshooting
@@ -42,7 +42,7 @@ ADR 0002 (`docs/adr/0002-thruk-livestatus.md`) decides the UI stack: a separate 
 | Symptom | Likely cause | Check |
 |---|---|---|
 | Name conflict on start | Another container uses the same name | `sudo docker ps` |
-| Entrypoint exits with "must be set" | Missing variable in `.env` | Compare with `.env.example` |
+| Entrypoint exits with "The secret file ... is missing" | A file in `docker/secrets/` is absent or empty | `ls -l secrets/` and `docker/secrets/README.md` |
 | Build fails in `configure` | Missing build dependency | The log line before the error |
 | Web page shows PHP source | PHP is not installed in the image | Rebuild after the PHP change |
 | Checks return UNKNOWN | SNMP blocked or wrong community | Runbook section 6a and the router ACL |

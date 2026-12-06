@@ -18,9 +18,9 @@ The phase 1 stack is defined in `docs/adr/0001-monitoring-stack.md`. Treat that 
 
 ## Environment
 
-- Monitoring host: Ubuntu Server 26.04 LTS at `10.7.99.103`. Docker Engine runs the Nagios container with host networking. Run Compose commands from the `docker/` directory.
-- Web UI: reachable from the admin network `10.7.0.0/16` on port 443 only. Enforced with ufw.
-- Phase 1 device: Cisco ISR4431/K9 at `10.7.0.101`. The router accepts SNMPv2c read-only requests only from `10.7.99.103`.
+- Monitoring host: Ubuntu Server 26.04 LTS at `10.7.99.103`. Docker Engine runs the Nagios container with the published port `10.7.99.103:4433:443`. Run Compose commands from the `docker/` directory.
+- Web UI: `https://10.7.99.103:4433/nagios/`. The published port is bound to the host address in the admin network. This project manages no host firewall.
+- Phase 1 device: Cisco ISR4431/K9 at `10.7.0.101`. The router accepts SNMPv2c read-only requests only from `10.7.99.103`. The container leaves through the bridge network and the requests are source-NATed to that address.
 - The server also runs containers this project does not own: a container named `nagios` (image `macnaer/nagios`) and a LibreNMS stack with an SNMP trap receiver on UDP 162. Do not stop, remove, or reconfigure them.
 - The user runs all commands on the server and sends the output back. The agent has no direct access to the server.
 - The agent works in the user's local clone of this repository.
@@ -87,7 +87,7 @@ Create and maintain skills according to the Agent Skills specification at https:
 - Place cameras and device management interfaces in management VLANs.
 - Restrict access to monitoring web interfaces to the admin network and use HTTPS.
 - Never hardcode credentials. Never commit secrets, SNMP community strings, API tokens, or chat IDs.
-- Keep real secrets in `.env` on the server, which Git ignores, or in a secrets manager. Commit only `.env.example` with placeholders.
+- Keep real secrets in `docker/secrets/` on the server, which Git ignores except for its README. Commit no other file from that directory.
 - Use placeholders in examples and documentation, such as `<SNMP_RO_COMMUNITY>` and `<TELEGRAM_BOT_TOKEN>`.
 - Redact secrets from logs, examples, and documentation.
 
@@ -96,7 +96,7 @@ Create and maintain skills according to the Agent Skills specification at https:
 - Object configuration lives in `nagios/conf.d/*.cfg`. The directory is mounted read-only into the container at `/usr/local/nagios/etc/conf.d`.
 - Validate before every restart: `docker compose exec nagios /usr/local/nagios/bin/nagios -v /usr/local/nagios/etc/nagios.cfg`. Expect `Total Errors: 0`. Restart with `docker compose restart nagios` only after validation passes.
 - The container is named `hmd621-nagios`. The Compose service name is `nagios`.
-- Macros: `$USER1$` is the plugin directory. `$USER5$` is the SNMP read-only community, written by the entrypoint from `SNMP_RO_COMMUNITY` in `docker/.env`. Never put community strings in `.cfg` files or in the repository.
+- Macros: `$USER1$` is the plugin directory. `$USER5$` is the SNMP read-only community, written by the entrypoint from the secret file `docker/secrets/snmp_community`. Never put community strings in `.cfg` files or in the repository.
 - Notifications stay disabled until Telegram is implemented.
 - Phase 1 thresholds: CPU warning 80%, critical 90%. Memory warning 85%, critical 95%. Check interval 5 minutes.
 
@@ -104,9 +104,10 @@ Create and maintain skills according to the Agent Skills specification at https:
 
 - The `Jenkinsfile` builds the image and validates the object configuration. It never deploys and never touches the production container.
 - Every change to `nagios/conf.d/*.cfg` has to pass `nagios -v`. The pipeline runs it in a throwaway container with `docker compose run --rm --no-deps nagios validate`.
-- The pipeline takes the secrets from a file on the monitoring host, outside the Jenkins workspace, and only checks that the file exists. It never reads the values. The only secrets in the Jenkins credential store are the Telegram token and the chat id of the build notification. Never write a secret value into the `Jenkinsfile`, the Compose file, or the repository.
+- The pipeline takes the secrets from the files in `docker/secrets/` on the monitoring host, outside the Jenkins workspace, and only checks that they exist. It never reads the values. The Compose file resolves the directory from `${SECRETS_DIR:-./secrets}`. The only secrets in the Jenkins credential store are the Telegram token and the chat id of the build notification. Never write a secret value into the `Jenkinsfile`, the Compose file, or the repository.
+- The pipeline runs Compose under its own project name, `hmd621_monitoring_ci`, so the validation container never touches the volume of the production project.
 - The pipeline builds into the tag `hmd621/nagios-core:ci`. The production tag `hmd621/nagios-core:4.5.14` stays untouched.
-- Compose variables: `NAGIOS_ENV_FILE` points to the secret file, `NAGIOS_IMAGE` to the image tag. A manual deployment uses the defaults, `docker/.env` and `hmd621/nagios-core:4.5.14`.
+- Compose variables: `SECRETS_DIR` points to the secret files, `NAGIOS_IMAGE` to the image tag. A manual deployment uses the defaults, `./secrets` and `hmd621/nagios-core:4.5.14`.
 - Details and the Jenkins job setup are in `docs/ci-cd.md`.
 
 ## Response style
