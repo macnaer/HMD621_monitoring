@@ -16,9 +16,13 @@ ARG NAGIOS_GID=999
 
 ENV DEBIAN_FRONTEND=noninteractive
 
+# The ping binary has to be present before the Nagios plugins are configured:
+# the configure of check_ping probes the syntax of the system ping and bakes
+# the command line into the plugin. Without the binary the host check cannot
+# work, see the setcap of /bin/ping in the plugins build step.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      apache2 apache2-utils build-essential ca-certificates libcap2-bin libgd-dev \
+      apache2 apache2-utils build-essential ca-certificates iputils-ping libcap2-bin libgd-dev \
       libssl-dev libapache2-mod-php openssl php snmp supervisor unzip wget \
  && rm -rf /var/lib/apt/lists/*
 
@@ -59,7 +63,8 @@ RUN cd /tmp/build \
  && ./configure --prefix=/usr/local/nagios --with-nagios-user=nagios --with-nagios-group=nagios \
  && make \
  && make install \
- && setcap cap_net_raw+ep /usr/local/nagios/libexec/check_icmp
+ && setcap cap_net_raw+ep /usr/local/nagios/libexec/check_icmp \
+ && setcap cap_net_raw+ep /bin/ping
 
 # The livestatus module gives Thruk read access to the running core, see
 # docs/adr/0002-thruk-livestatus.md. The socket path is the shared volume
