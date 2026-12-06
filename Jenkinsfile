@@ -29,9 +29,10 @@ pipeline {
     // touches the volume and the name of the production project.
     COMPOSE_PROJECT = 'hmd621_monitoring_ci'
     COMPOSE_DIR     = 'docker'
-    // The pipeline builds into a separate tag, the production tag
-    // hmd621/nagios-core:4.5.14 stays untouched.
+    // The pipeline builds into separate tags, the production tags
+    // hmd621/nagios-core:4.5.14 and hmd621/thruk:3.30 stay untouched.
     NAGIOS_IMAGE    = 'hmd621/nagios-core:ci'
+    THRUK_IMAGE     = 'hmd621/thruk:ci'
     // The secret files stay on the monitoring host, outside the Jenkins
     // workspace. The pipeline only checks that they exist, it never reads the
     // values. A manual deployment uses the default, ./secrets in the clone.
@@ -81,7 +82,7 @@ pipeline {
         sh '''
           set -eu
           cd "$COMPOSE_DIR"
-          docker image rm -f "$NAGIOS_IMAGE" || true
+          docker image rm -f "$NAGIOS_IMAGE" "$THRUK_IMAGE" || true
           docker compose -p "$COMPOSE_PROJECT" build
         '''
       }

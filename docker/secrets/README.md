@@ -3,7 +3,7 @@
 This directory is ignored by Git except for this README. Create the files
 locally before starting the Compose stack:
 
-- `nagios_admin_password`: the password of the Nagios web interface user.
+- `nagios_admin_password`: the password of the web interface user. It protects the CGI of the core and the Thruk interface, both use the same login.
 - `snmp_community`: the read-only SNMPv2c community configured on the router.
 
 Each file holds only the exact value on one line, without quotes and without a

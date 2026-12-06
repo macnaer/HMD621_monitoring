@@ -11,27 +11,47 @@ services:
     container_name: hmd621-nagios
     restart: unless-stopped
     stop_grace_period: 45s
-    # The web interface is published on the address of the host in the admin
-    # network, the container port stays 443.
-    ports:
-      - "10.7.99.103:4433:443"
+    # The CGI of the core stays inside the Docker network, Thruk is the only
+    # published interface. Reach the CGI through docker compose exec.
     environment:
       TZ: Europe/Kyiv
       CERT_IP: ${CERT_IP:-10.7.99.103}
       NAGIOS_ADMIN_USER: ${NAGIOS_ADMIN_USER:-nagiosadmin}
-    # The secret files are kept outside the repository, see
-    # docker/secrets/README.md. The values reach the container as read-only
-    # files in /run/secrets, never as environment variables.
     secrets:
       - nagios_admin_password
       - snmp_community
     volumes:
       - ../nagios/conf.d:/usr/local/nagios/etc/conf.d:ro
       - ./certs:/certs
+      # The livestatus module of the core writes its socket into the shared
+      # volume, Thruk reads it from there, see ADR 0002.
+      - livestatus:/run/livestatus
       - nagios-var:/usr/local/nagios/var
+
+  thruk:
+    build: ./thruk
+    # The CI pipeline builds into a separate tag, so the production image is
+    # never replaced by a build.
+    image: ${THRUK_IMAGE:-hmd621/thruk:3.30}
+    container_name: hmd621-thruk
+    restart: unless-stopped
+    stop_grace_period: 30s
+    # Thruk is the primary web interface, it takes over the published port.
+    ports:
+      - "10.7.99.103:4433:443"
+    environment:
+      TZ: Europe/Kyiv
+      CERT_IP: ${CERT_IP:-10.7.99.103}
+      NAGIOS_ADMIN_USER: ${NAGIOS_ADMIN_USER:-nagiosadmin}
+    secrets:
+      - nagios_admin_password
+    volumes:
+      - livestatus:/run/livestatus
+      - ./certs:/certs
 
 volumes:
   nagios-var:
+  livestatus:
 
 secrets:
   nagios_admin_password:
