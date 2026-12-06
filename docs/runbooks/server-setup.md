@@ -113,6 +113,27 @@ docker compose exec nagios /usr/local/nagios/bin/nagios -v /usr/local/nagios/etc
 docker compose restart nagios
 ```
 
+## Continuous integration
+
+A Jenkins pipeline builds the image and validates the object configuration. It never deploys, so the steps in this runbook stay the way to deploy.
+
+The pipeline needs the same checks without touching the running container:
+
+```bash
+cd ~/HMD621_monitoring/docker
+NAGIOS_ENV_FILE=.env NAGIOS_IMAGE=hmd621/nagios-core:ci docker compose -p hmd621_monitoring config -q
+NAGIOS_ENV_FILE=.env NAGIOS_IMAGE=hmd621/nagios-core:ci docker compose -p hmd621_monitoring build
+NAGIOS_ENV_FILE=.env NAGIOS_IMAGE=hmd621/nagios-core:ci docker compose -p hmd621_monitoring run --rm --no-deps nagios validate
+```
+
+The last command runs `nagios -v` in a throwaway container and ends with `Total Errors: 0`. The details and the Jenkins job setup are in [docs/ci-cd.md](../ci-cd.md).
+
+The Compose project name is pinned to `hmd621_monitoring`, so the container and the volume keep their names regardless of the directory the commands are run from. On a host that already ran the project under the old directory name, the state volume `nagios-var` is created under the new name and the old one stays behind as an unused volume. Remove it after the next deployment if it is no longer needed:
+
+```bash
+docker volume ls | grep nagios-var
+```
+
 ## Troubleshooting
 
 - View logs: `docker compose logs -f nagios`
@@ -121,4 +142,4 @@ docker compose restart nagios
 
 ## Scope of this runbook
 
-This runbook covers the Nagios Core container only. It does not include device checks (added in a later PR) or Thruk (deferred until the Livestatus build is decided).
+This runbook covers the Nagios Core container only. It does not include device checks (added in a later PR) or Thruk (deferred until the Livestatus build is decided). The Jenkins pipeline is documented in [docs/ci-cd.md](../ci-cd.md).

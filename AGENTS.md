@@ -24,6 +24,7 @@ The phase 1 stack is defined in `docs/adr/0001-monitoring-stack.md`. Treat that 
 - The server also runs containers this project does not own: a container named `nagios` (image `macnaer/nagios`) and a LibreNMS stack with an SNMP trap receiver on UDP 162. Do not stop, remove, or reconfigure them.
 - The user runs all commands on the server and sends the output back. The agent has no direct access to the server.
 - The agent works in the user's local clone of this repository.
+- A Jenkins agent with the label `remote-docker` runs on the monitoring host. It builds the image and validates the object configuration. It never deploys. See `docs/ci-cd.md`.
 
 ## Role
 
@@ -98,6 +99,15 @@ Create and maintain skills according to the Agent Skills specification at https:
 - Macros: `$USER1$` is the plugin directory. `$USER5$` is the SNMP read-only community, written by the entrypoint from `SNMP_RO_COMMUNITY` in `docker/.env`. Never put community strings in `.cfg` files or in the repository.
 - Notifications stay disabled until Telegram is implemented.
 - Phase 1 thresholds: CPU warning 80%, critical 90%. Memory warning 85%, critical 95%. Check interval 5 minutes.
+
+## Continuous integration
+
+- The `Jenkinsfile` builds the image and validates the object configuration. It never deploys and never touches the production container.
+- Every change to `nagios/conf.d/*.cfg` has to pass `nagios -v`. The pipeline runs it in a throwaway container with `docker compose run --rm --no-deps nagios validate`.
+- The pipeline takes the secrets from the Jenkins credential store, writes them to a temporary file with mode 0600, and removes the file after the run. Never write a secret value into the `Jenkinsfile`, the Compose file, or the repository.
+- The pipeline builds into the tag `hmd621/nagios-core:ci`. The production tag `hmd621/nagios-core:4.5.14` stays untouched.
+- Compose variables: `NAGIOS_ENV_FILE` points to the secret file, `NAGIOS_IMAGE` to the image tag. A manual deployment uses the defaults, `docker/.env` and `hmd621/nagios-core:4.5.14`.
+- Details and the Jenkins job setup are in `docs/ci-cd.md`.
 
 ## Response style
 
