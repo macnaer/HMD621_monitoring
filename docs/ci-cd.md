@@ -16,9 +16,10 @@ is never touched by Jenkins, and the deployment stays a manual step of
    notification.
 3. Validate the Compose file with `docker compose config -q`. The quiet flag
    keeps the resolved values out of the build log.
-4. Build the image into the tag `hmd621/nagios-core:ci`. The production tag
-   `hmd621/nagios-core:4.5.14` is not touched, so a manual deployment never
-   picks up an image that was built by a pipeline run.
+4. Build both images into the tags `hmd621/nagios-core:ci` and
+   `hmd621/thruk:ci`. The production tags `hmd621/nagios-core:4.5.14` and
+   `hmd621/thruk:3.30` are not touched, so a manual deployment never picks up
+   an image that was built by a pipeline run.
 5. Validate the Nagios configuration in a throwaway container with
    `nagios -v`. The container is removed afterwards, the production container
    and its state are not affected.
@@ -92,7 +93,8 @@ chmod 600 /home/master/HMD621_monitoring/docker/secrets/*
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `SECRETS_DIR` | `./secrets` | Directory of the secret files that Compose reads. The pipeline sets it to the directory on the server |
-| `NAGIOS_IMAGE` | `hmd621/nagios-core:4.5.14` | Image tag that the build and the run use. The pipeline sets it to `hmd621/nagios-core:ci` |
+| `NAGIOS_IMAGE` | `hmd621/nagios-core:4.5.14` | Tag of the Nagios core image. The pipeline sets it to `hmd621/nagios-core:ci` |
+| `THRUK_IMAGE` | `hmd621/thruk:3.30` | Tag of the Thruk image. The pipeline sets it to `hmd621/thruk:ci` |
 
 The production project name is pinned in the Compose file
 (`name: hmd621_monitoring`), so the container and the volume keep their names
@@ -160,9 +162,12 @@ only the image tag and the project name have to be set:
 
 ```bash
 cd ~/HMD621_monitoring/docker
-NAGIOS_IMAGE=hmd621/nagios-core:ci docker compose -p hmd621_monitoring_ci config -q
-NAGIOS_IMAGE=hmd621/nagios-core:ci docker compose -p hmd621_monitoring_ci build
-NAGIOS_IMAGE=hmd621/nagios-core:ci docker compose -p hmd621_monitoring_ci run --rm --no-deps nagios validate
+NAGIOS_IMAGE=hmd621/nagios-core:ci THRUK_IMAGE=hmd621/thruk:ci \
+  docker compose -p hmd621_monitoring_ci config -q
+NAGIOS_IMAGE=hmd621/nagios-core:ci THRUK_IMAGE=hmd621/thruk:ci \
+  docker compose -p hmd621_monitoring_ci build
+NAGIOS_IMAGE=hmd621/nagios-core:ci THRUK_IMAGE=hmd621/thruk:ci \
+  docker compose -p hmd621_monitoring_ci run --rm --no-deps nagios validate
 ```
 
 The last command runs `nagios -v` in a throwaway container. The validation prints

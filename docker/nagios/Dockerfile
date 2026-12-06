@@ -4,6 +4,15 @@ ARG NAGIOS_VERSION=4.5.14
 ARG NAGIOS_CORE_SHA256=dce59f306577789c56d2748471d4c3856ecba8572d6b0811cf79f9de2f9afabb
 ARG NAGIOS_PLUGINS_VERSION=2.5
 ARG NAGIOS_PLUGINS_SHA256=44d1510b5e17055fd9aa4a1d9662a234fc5d5c1b96548852c8e78701584b2684
+# Livestatus module, see docs/adr/0002-thruk-livestatus.md. The fork carries the
+# Nagios 4.5.9 headers and fixes the recurring timeperiod cache log error.
+ARG MK_LIVESTATUS_COMMIT=42f8eafb96706e2b0025e285a31637106345acd8
+ARG MK_LIVESTATUS_SHA256=4c272970ac15f83af1bb9f78a237655e902bef8c9aaef8195b6e2cb3287c1a0b
+# The ids of the nagios user are pinned: the state volume keeps its ownership,
+# and the livestatus socket is created with the group of the core process, so
+# the web server of the Thruk image needs the same gid to read the socket.
+ARG NAGIOS_UID=1001
+ARG NAGIOS_GID=999
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -12,6 +21,13 @@ RUN apt-get update \
       apache2 apache2-utils build-essential ca-certificates libcap2-bin libgd-dev \
       libssl-dev libapache2-mod-php openssl php snmp supervisor unzip wget \
  && rm -rf /var/lib/apt/lists/*
+
+# The group and the user are created with the pinned ids before the install.
+# The install script of Nagios Core skips its own creation for existing
+# accounts, and the ownership of the state volume and of the livestatus
+# socket stays stable across image builds.
+RUN groupadd -g ${NAGIOS_GID} nagios \
+ && useradd -u ${NAGIOS_UID} -g nagios -d /usr/local/nagios -s /usr/sbin/nologin nagios
 
 RUN mkdir -p /tmp/build && cd /tmp/build \
  && wget -q "https://github.com/NagiosEnterprises/nagioscore/releases/download/nagios-${NAGIOS_VERSION}/nagios-${NAGIOS_VERSION}.tar.gz" \
@@ -35,7 +51,20 @@ RUN cd /tmp/build \
  && ./configure --prefix=/usr/local/nagios --with-nagios-user=nagios --with-nagios-group=nagios \
  && make \
  && make install \
- && setcap cap_net_raw+ep /usr/local/nagios/libexec/check_icmp \
+ && setcap cap_net_raw+ep /usr/local/nagios/libexec/check_icmp
+
+# The livestatus module gives Thruk read access to the running core, see
+# docs/adr/0002-thruk-livestatus.md. The socket path is the shared volume
+# that the Compose file mounts into the Nagios and the Thruk container.
+RUN cd /tmp/build \
+ && wget -q "https://github.com/EdCa361/mk_livestatus-for-Nagios-4.5.X/archive/${MK_LIVESTATUS_COMMIT}.tar.gz" \
+ && echo "${MK_LIVESTATUS_SHA256}  ${MK_LIVESTATUS_COMMIT}.tar.gz" | sha256sum -c - \
+ && tar xzf "${MK_LIVESTATUS_COMMIT}.tar.gz" \
+ && cd "mk_livestatus-for-Nagios-4.5.X-${MK_LIVESTATUS_COMMIT}" \
+ && ./configure \
+ && make -j"$(nproc)" \
+ && install -m 0755 src/livestatus.o /usr/local/nagios/libexec/livestatus.o \
+ && echo "broker_module=/usr/local/nagios/libexec/livestatus.o /run/livestatus/live.sock" >> /usr/local/nagios/etc/nagios.cfg \
  && rm -rf /tmp/build
 
 RUN mkdir -p /usr/local/nagios/etc/conf.d /certs \

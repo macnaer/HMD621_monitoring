@@ -75,7 +75,24 @@ Expected result: no errors in the summary.
 
 ## 7. Open the web UI
 
-From a host in `10.7.0.0/16`, open `https://10.7.99.103:4433/nagios/`. The browser warns about the self-signed certificate. Check that the address matches `CERT_IP`, then accept the warning. Log in with `NAGIOS_ADMIN_USER` and the password from `secrets/nagios_admin_password`.
+The primary web interface is Thruk. From a host in `10.7.0.0/16`, open `https://10.7.99.103:4433/thruk/`. The browser warns about the self-signed certificate. Check that the address matches `CERT_IP`, then accept the warning. Log in with `NAGIOS_ADMIN_USER` and the password from `secrets/nagios_admin_password`. Thruk shows the host and its services and sends acknowledgements and downtimes through Livestatus.
+
+The CGI of the core stays inside the Docker network. Use it for troubleshooting:
+
+```bash
+docker compose exec nagios wget --no-check-certificate -S -O /dev/null https://127.0.0.1/nagios/ 2>&1 | head -n 1
+```
+
+## 7a. Verify Livestatus
+
+The core writes the Livestatus socket into the shared volume on every start:
+
+```bash
+docker compose logs nagios | grep -i livestatus
+docker compose exec nagios ls -l /run/livestatus/
+```
+
+Expected: a line `livestatus: ... opened UNIX socket at /run/livestatus/live.sock` in the log, and the socket with mode `0660` owned by `nagios:nagios`. Thruk reports the backend `Nagios` as up on its home page. If the core logs `Error: Could not load module`, the Livestatus module does not match the core, see the fallback in [ADR 0002](../adr/0002-thruk-livestatus.md).
 
 ## 6a. Check SNMP access to the router
 
@@ -107,15 +124,18 @@ docker compose restart nagios
 
 ## Continuous integration
 
-A Jenkins pipeline builds the image and validates the object configuration. It never deploys, so the steps in this runbook stay the way to deploy.
+A Jenkins pipeline builds the images and validates the object configuration. It never deploys, so the steps in this runbook stay the way to deploy.
 
-The pipeline needs the same checks without touching the running container. It uses its own Compose project, `hmd621_monitoring_ci`, so the validation container never touches the production volume:
+The pipeline needs the same checks without touching the running container. It uses its own Compose project, `hmd621_monitoring_ci`, so the validation container never touches the production volume. The build stage builds both images, the Nagios core and Thruk:
 
 ```bash
 cd ~/HMD621_monitoring/docker
-NAGIOS_IMAGE=hmd621/nagios-core:ci docker compose -p hmd621_monitoring_ci config -q
-NAGIOS_IMAGE=hmd621/nagios-core:ci docker compose -p hmd621_monitoring_ci build
-NAGIOS_IMAGE=hmd621/nagios-core:ci docker compose -p hmd621_monitoring_ci run --rm --no-deps nagios validate
+NAGIOS_IMAGE=hmd621/nagios-core:ci THRUK_IMAGE=hmd621/thruk:ci \
+  docker compose -p hmd621_monitoring_ci config -q
+NAGIOS_IMAGE=hmd621/nagios-core:ci THRUK_IMAGE=hmd621/thruk:ci \
+  docker compose -p hmd621_monitoring_ci build
+NAGIOS_IMAGE=hmd621/nagios-core:ci THRUK_IMAGE=hmd621/thruk:ci \
+  docker compose -p hmd621_monitoring_ci run --rm --no-deps nagios validate
 ```
 
 The last command runs `nagios -v` in a throwaway container and ends with `Total Errors: 0`. The details and the Jenkins job setup are in [docs/ci-cd.md](../ci-cd.md).

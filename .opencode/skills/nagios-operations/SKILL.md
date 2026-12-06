@@ -7,6 +7,8 @@ description: Use when operating the Nagios Core Docker deployment for HMD621, in
 
 The operator runs these commands on the server. The agent has no server access and asks for the output.
 
+The stack has two containers: `hmd621-nagios` (the Nagios core, service `nagios`) and `hmd621-thruk` (the web interface, service `thruk`). The primary web interface is Thruk at `https://10.7.99.103:4433/thruk/`, the CGI of the core stays inside the Docker network.
+
 ## Preconditions
 
 - Run commands from `~/HMD621_monitoring/docker`, where `docker-compose.yml` lives.
@@ -26,9 +28,9 @@ The operator runs these commands on the server. The agent has no server access a
 | Change the admin password | Write the new value into `secrets/nagios_admin_password`, then run `docker compose up -d --force-recreate` |
 | Regenerate the certificate | `rm -f certs/nagios.crt certs/nagios.key`, then `docker compose restart nagios` |
 
-## Planned: Thruk web UI
+## Thruk web interface
 
-ADR 0002 (`docs/adr/0002-thruk-livestatus.md`) decides the UI stack: a separate Thruk container on `0.0.0.0:443`, Nagios CGI moved to `127.0.0.1:8080`, Livestatus socket in a shared volume at `/run/livestatus`. Until it is implemented, the current CGI interface on port 443 keeps working as described above. Do not change ports or add containers for Thruk without following that ADR.
+ADR 0002 (`docs/adr/0002-thruk-livestatus.md`) defines the UI stack. It is implemented: the Thruk container serves `https://10.7.99.103:4433/thruk/` with basic auth, the CGI of the core stays inside the Docker network. Thruk reads the core through the Livestatus socket in the shared volume. Verification after a deployment: runbook sections 7 and 7a.
 
 ## Rules
 
@@ -46,6 +48,7 @@ ADR 0002 (`docs/adr/0002-thruk-livestatus.md`) decides the UI stack: a separate 
 | Build fails in `configure` | Missing build dependency | The log line before the error |
 | Web page shows PHP source | PHP is not installed in the image | Rebuild after the PHP change |
 | Checks return UNKNOWN | SNMP blocked or wrong community | Runbook section 6a and the router ACL |
+| Thruk shows the backend down | The livestatus socket is missing or not readable | `docker compose logs nagios \| grep -i livestatus` and runbook section 7a |
 
 ## Reporting
 

@@ -59,6 +59,14 @@ if [ ! -f /certs/nagios.crt ] || [ ! -f /certs/nagios.key ]; then
   chmod 600 /certs/nagios.key
 fi
 
+# The livestatus socket lives in a volume that Docker creates as root. The
+# core writes the socket as the nagios user, the Thruk container reads it
+# with the same gid, so the directory belongs to the nagios group.
+if [ -d /run/livestatus ]; then
+  chown nagios:nagios /run/livestatus
+  chmod 750 /run/livestatus
+fi
+
 /usr/sbin/apache2ctl configtest
 /usr/local/nagios/bin/nagios -v /usr/local/nagios/etc/nagios.cfg
 
