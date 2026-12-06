@@ -22,6 +22,14 @@ RUN apt-get update \
       libssl-dev libapache2-mod-php openssl php snmp supervisor unzip wget \
  && rm -rf /var/lib/apt/lists/*
 
+# The build dependencies of the Livestatus module, see the next build step:
+# librrd for rrd_xport, Boost for the asio event loop, libre2 for the pattern
+# matching. The configure of the module fails without them.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      libboost-dev libboost-system-dev librrd-dev libre2-dev \
+ && rm -rf /var/lib/apt/lists/*
+
 # The group and the user are created with the pinned ids before the install.
 # The install script of Nagios Core skips its own creation for existing
 # accounts, and the ownership of the state volume and of the livestatus
