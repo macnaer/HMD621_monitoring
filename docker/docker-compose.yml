@@ -10,12 +10,21 @@ services:
     image: ${NAGIOS_IMAGE:-hmd621/nagios-core:4.5.14}
     container_name: hmd621-nagios
     restart: unless-stopped
-    # Host networking: SNMP requests leave the host with its own address (10.7.99.103),
-    # and Apache sees the real client addresses.
-    network_mode: host
-    # The secret file can be kept outside the workspace. The CI pipeline sets
-    # NAGIOS_ENV_FILE to a temporary file, a manual deployment uses .env.
-    env_file: ${NAGIOS_ENV_FILE:-.env}
+    stop_grace_period: 45s
+    # The web interface is published on the address of the host in the admin
+    # network, the container port stays 443.
+    ports:
+      - "10.7.99.103:4433:443"
+    environment:
+      TZ: Europe/Kyiv
+      CERT_IP: ${CERT_IP:-10.7.99.103}
+      NAGIOS_ADMIN_USER: ${NAGIOS_ADMIN_USER:-nagiosadmin}
+    # The secret files are kept outside the repository, see
+    # docker/secrets/README.md. The values reach the container as read-only
+    # files in /run/secrets, never as environment variables.
+    secrets:
+      - nagios_admin_password
+      - snmp_community
     volumes:
       - ../nagios/conf.d:/usr/local/nagios/etc/conf.d:ro
       - ./certs:/certs
@@ -23,3 +32,9 @@ services:
 
 volumes:
   nagios-var:
+
+secrets:
+  nagios_admin_password:
+    file: ${SECRETS_DIR:-./secrets}/nagios_admin_password
+  snmp_community:
+    file: ${SECRETS_DIR:-./secrets}/snmp_community

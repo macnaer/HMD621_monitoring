@@ -11,11 +11,11 @@ is never touched by Jenkins, and the deployment stays a manual step of
 ## Pipeline stages
 
 1. Checkout the repository on the agent.
-2. Verify the agent: Docker and Docker Compose are installed, the secret file
-   exists and holds the required keys, and curl is available for the Telegram
+2. Verify the agent: Docker and Docker Compose are installed, the secret
+   directory with both files exists, and curl is available for the Telegram
    notification.
 3. Validate the Compose file with `docker compose config -q`. The quiet flag
-   keeps the secret values out of the build log.
+   keeps the resolved values out of the build log.
 4. Build the image into the tag `hmd621/nagios-core:ci`. The production tag
    `hmd621/nagios-core:4.5.14` is not touched, so a manual deployment never
    picks up an image that was built by a pipeline run.
@@ -32,9 +32,10 @@ branch condition.
 the argument `validate`. The mode writes the resource file with `$USER1$` and
 `$USER5$`, then runs `nagios -v` and exits with its status code.
 
-Apache and the core are not started, which matters because the service uses
-host networking: a second Apache would fail to bind port 443 while the
-production container is running.
+Apache and the core are not started. The mode also reads the SNMP community from
+the secret file mounted in `/run/secrets`, so it needs the same secret files as
+the production container, but it never binds a port and never touches the state
+of the production container.
 
 The mode reads only the object configuration from `nagios/conf.d`, which the
 pipeline mounts from the workspace. A broken object configuration therefore
@@ -43,55 +44,61 @@ fails the build before anything is deployed.
 ## Secrets during a pipeline run
 
 The secret values never reach the workspace, the command line or the build log.
-They stay in one file on the monitoring host, outside the Jenkins workspace, and
-the pipeline only checks that the file exists. It never reads the values.
+They stay in two files on the monitoring host, outside the Jenkins workspace, and
+the pipeline only checks that they exist. It never reads the values.
 
-The file is the same one that the manual deployment uses, `docker/.env` in the
-clone on the server. The path is set in the `Jenkinsfile`:
+The files are the same ones that the manual deployment uses. The directory is set
+in the `Jenkinsfile`:
 
 ```groovy
-NAGIOS_ENV_FILE = '/home/master/HMD621_monitoring/docker/.env'
+SECRETS_DIR = '/home/master/HMD621_monitoring/docker/secrets'
 ```
 
-Change it when the clone lives somewhere else, or point it at a dedicated file
-outside the workspace. The file holds one `KEY=value` pair per line:
+Change it when the clone lives somewhere else. The directory holds one file per
+secret, see `docker/secrets/README.md`:
 
-| Key | Content |
+| File | Content |
 | --- | --- |
-| `NAGIOS_ADMIN_USER` | the Nagios web interface user |
-| `NAGIOS_ADMIN_PASSWORD` | the Nagios web interface password |
-| `CERT_IP` | the IP address that the monitoring host has |
-| `SNMP_RO_COMMUNITY` | the SNMPv2c read-only community of the router |
+| `nagios_admin_password` | the Nagios web interface password |
+| `snmp_community` | the SNMPv2c read-only community of the router |
 
-The `Verify agent` stage checks that the file exists and that it holds all four
-keys. The check prints the names of the missing keys, never their values.
-
-The Compose file reads the file from the path in `NAGIOS_ENV_FILE`:
+The `Verify agent` stage checks that the directory and both files exist. The
+Compose file resolves the directory from `SECRETS_DIR`:
 
 ```yaml
-env_file: ${NAGIOS_ENV_FILE:-.env}
+secrets:
+  nagios_admin_password:
+    file: ${SECRETS_DIR:-./secrets}/nagios_admin_password
+  snmp_community:
+    file: ${SECRETS_DIR:-./secrets}/snmp_community
 ```
+
+The values reach the container as read-only files in `/run/secrets`, never as
+environment variables, so `docker inspect` does not show them.
 
 The only secrets in the Jenkins credential store are the Telegram token and the
 chat id of the build notification, see
 [Telegram build notifications](#telegram-build-notifications).
 
-The secret file must be readable by the Jenkins user only:
+The secret files must be readable by the deployment administrator only:
 
 ```sh
-chmod 600 /home/master/HMD621_monitoring/docker/.env
+chmod 700 /home/master/HMD621_monitoring/docker/secrets
+chmod 600 /home/master/HMD621_monitoring/docker/secrets/*
 ```
 
 ## Compose variables
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `NAGIOS_ENV_FILE` | `.env` | Path of the secret file that Compose reads. The pipeline sets it to the file on the server |
+| `SECRETS_DIR` | `./secrets` | Directory of the secret files that Compose reads. The pipeline sets it to the directory on the server |
 | `NAGIOS_IMAGE` | `hmd621/nagios-core:4.5.14` | Image tag that the build and the run use. The pipeline sets it to `hmd621/nagios-core:ci` |
 
-The project name is pinned in the Compose file (`name: hmd621_monitoring`), so
-the container and the volume keep their names regardless of the directory the
-Compose file is used from.
+The production project name is pinned in the Compose file
+(`name: hmd621_monitoring`), so the container and the volume keep their names
+regardless of the directory the Compose file is used from. The pipeline runs
+under its own project name, `hmd621_monitoring_ci`, so the validation container
+never touches the production volume.
 
 ## Jenkins job configuration
 
@@ -109,9 +116,9 @@ sudo mkdir -p /home/master/nagios/workspace
 sudo chown -R master:master /home/master/nagios
 ```
 
-The secret file is read by its path from the manual clone, not from the
+The secret files are read by their path from the manual clone, not from the
 workspace. The workspace holds no secrets, so the directory that keeps the
-production `docker/.env` must not be used as the workspace.
+production `docker/secrets/` must not be used as the workspace.
 
 The image is compiled from source in the build stage. The build uses the CPU
 and the memory of the monitoring host, so schedule it outside the busy hours.
@@ -147,17 +154,17 @@ monitoring alerts to Telegram are a separate phase, see ADR 0001.
 
 ## Reproducing the pipeline on the server
 
-The same checks can be run by hand, with the production secret file:
+The same checks can be run by hand, with the production secret files. The
+`SECRETS_DIR` default of the Compose file points at `./secrets` in the clone, so
+only the image tag and the project name have to be set:
 
 ```bash
 cd ~/HMD621_monitoring/docker
-NAGIOS_ENV_FILE=.env NAGIOS_IMAGE=hmd621/nagios-core:ci \
-  docker compose -p hmd621_monitoring config -q
-NAGIOS_ENV_FILE=.env NAGIOS_IMAGE=hmd621/nagios-core:ci \
-  docker compose -p hmd621_monitoring build
-NAGIOS_ENV_FILE=.env NAGIOS_IMAGE=hmd621/nagios-core:ci \
-  docker compose -p hmd621_monitoring run --rm --no-deps nagios validate
+NAGIOS_IMAGE=hmd621/nagios-core:ci docker compose -p hmd621_monitoring_ci config -q
+NAGIOS_IMAGE=hmd621/nagios-core:ci docker compose -p hmd621_monitoring_ci build
+NAGIOS_IMAGE=hmd621/nagios-core:ci docker compose -p hmd621_monitoring_ci run --rm --no-deps nagios validate
 ```
 
-The validation prints the summary of `nagios -v`. It ends with
-`Total Errors: 0` when the object configuration is correct.
+The last command runs `nagios -v` in a throwaway container. The validation prints
+the summary and ends with `Total Errors: 0` when the object configuration is
+correct.

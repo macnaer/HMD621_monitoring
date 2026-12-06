@@ -9,7 +9,7 @@ description: Use when adding or changing monitoring of Cisco IOS-XE routers or s
 
 - Model: Cisco ISR4431/K9, IOS-XE 17.9.5a, management address `10.7.0.101`.
 - Monitoring host: `10.7.99.103`. It is the only SNMP source allowed by the ACL.
-- Access: SNMPv2c with a read-only community. The community is stored only in `docker/.env` on the server as `SNMP_RO_COMMUNITY`. Never write it into the repository.
+- Access: SNMPv2c with a read-only community. The community is stored only in `docker/secrets/snmp_community` on the server. Never write it into the repository.
 
 ## Device configuration (placeholders only)
 
@@ -24,7 +24,7 @@ Do not configure SNMP traps unless the user approves the traps phase.
 
 ## Verify OIDs before use
 
-1. Ask the user to run an SNMP walk from the Nagios container, using numeric OIDs so no MIB files are needed. The community is read from `.env` and is never printed.
+1. Ask the user to run an SNMP walk from the Nagios container, using numeric OIDs so no MIB files are needed. The community is read from the secret file `docker/secrets/snmp_community` and is never printed.
 2. Compare the result with `references/oids.md`. If an OID or table index differs, update the check and mention the change in the pull request.
 3. Never invent OIDs or device capabilities.
 

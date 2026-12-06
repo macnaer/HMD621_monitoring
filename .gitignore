@@ -1,10 +1,14 @@
+# Local secret files of the Compose stack
+docker/secrets/*
+!docker/secrets/README.md
+
 # Secrets and local configuration
 .env
 .env.*
 !.env.example
 *.pem
 *.key
-secrets/
+/secrets/
 
 # Generated certificates
 docker/certs/

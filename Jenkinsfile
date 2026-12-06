@@ -8,8 +8,8 @@
 // Policy:
 //   * every branch is built and validated;
 //   * the production container is never touched;
-//   * the secret file stays on the server, outside the Jenkins workspace, and
-//     the pipeline only checks that it exists. It never reads the values;
+//   * the secret files stay on the server, outside the Jenkins workspace, and
+//     the pipeline only checks that they exist. It never reads the values;
 //   * the only secrets in the Jenkins credential store are the Telegram token
 //     and the chat id of the build notification.
 
@@ -25,15 +25,17 @@ pipeline {
   }
 
   environment {
-    COMPOSE_PROJECT = 'hmd621_monitoring'
+    // The CI uses its own Compose project, so the validation container never
+    // touches the volume and the name of the production project.
+    COMPOSE_PROJECT = 'hmd621_monitoring_ci'
     COMPOSE_DIR     = 'docker'
     // The pipeline builds into a separate tag, the production tag
     // hmd621/nagios-core:4.5.14 stays untouched.
     NAGIOS_IMAGE    = 'hmd621/nagios-core:ci'
-    // The secret file stays on the monitoring host, outside the Jenkins
-    // workspace. The pipeline only checks that it exists, it never reads the
-    // values. The same file serves the manual deployment.
-    NAGIOS_ENV_FILE = '/home/master/HMD621_monitoring/docker/.env'
+    // The secret files stay on the monitoring host, outside the Jenkins
+    // workspace. The pipeline only checks that they exist, it never reads the
+    // values. A manual deployment uses the default, ./secrets in the clone.
+    SECRETS_DIR     = '/home/master/HMD621_monitoring/docker/secrets'
   }
 
   stages {
@@ -53,24 +55,11 @@ pipeline {
       steps {
         sh 'docker version'
         sh 'docker compose version'
-        // The secret file lives on the server, outside the Jenkins workspace.
-        // The pipeline checks that it exists and that it holds the required
-        // keys, it never reads the values.
-        sh '''
-          set -eu
-          if [ ! -f "$NAGIOS_ENV_FILE" ]; then
-            echo "The secret file $NAGIOS_ENV_FILE does not exist."
-            echo "Set NAGIOS_ENV_FILE in the Jenkinsfile to the file that holds the secrets."
-            exit 1
-          fi
-          for key in NAGIOS_ADMIN_USER NAGIOS_ADMIN_PASSWORD CERT_IP SNMP_RO_COMMUNITY; do
-            if ! grep -q "^${key}=" "$NAGIOS_ENV_FILE"; then
-              echo "The secret file $NAGIOS_ENV_FILE has no ${key} entry"
-              exit 1
-            fi
-          done
-          echo "The secret file is present and holds all required keys"
-        '''
+        // The secret files live on the server, outside the Jenkins workspace.
+        // The pipeline checks that they exist, it never reads the values.
+        sh "test -d '${SECRETS_DIR}'"
+        sh "test -f '${SECRETS_DIR}/nagios_admin_password'"
+        sh "test -f '${SECRETS_DIR}/snmp_community'"
         // curl runs on the agent host for the Telegram notification below. The
         // notification is optional, so a missing curl must not block the build.
         sh 'command -v curl || echo "curl is missing on the agent, the Telegram notification will fail"'
