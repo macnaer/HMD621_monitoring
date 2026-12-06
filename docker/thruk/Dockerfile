@@ -18,6 +18,14 @@ RUN apt-get update \
       apache2 apache2-utils ca-certificates libapache2-mod-fcgid openssl wget \
  && rm -rf /var/lib/apt/lists/*
 
+# The livestatus group takes the gid of the nagios group of the Nagios image,
+# because the module creates the socket with mode 0660 and the group of the
+# core process. The group is created before the Thruk packages are installed:
+# their dependencies create system groups as well, and they would take the
+# highest free system gid, which is the one this group needs.
+RUN groupadd -g ${NAGIOS_GID} livestatus \
+ && usermod -a -G livestatus www-data
+
 RUN mkdir -p /tmp/thruk && cd /tmp/thruk \
  && wget -q "${THRUK_URL}/libthruk_3.26_ubuntu24.04_amd64.deb" \
  && echo "${LIBTHRUK_SHA256}  libthruk_3.26_ubuntu24.04_amd64.deb" | sha256sum -c - \
@@ -32,12 +40,8 @@ RUN mkdir -p /tmp/thruk && cd /tmp/thruk \
 # cookie auth include into the default vhosts, which exempts /thruk from the
 # basic auth of the thruk conf. This setup uses basic auth instead: the
 # include is removed from the vhost and the cookie auth conf is disabled.
-# The gid of the livestatus group matches the gid of the nagios group of the
-# Nagios image, so the web server can read the livestatus socket.
 RUN sed -i '/thruk_cookie_auth\.include/d' /etc/apache2/sites-available/default-ssl.conf \
  && a2disconf thruk_cookie_auth_vhost || true \
- && groupadd -g ${NAGIOS_GID} livestatus \
- && usermod -a -G livestatus www-data \
  && a2dissite 000-default \
  && a2enmod ssl fcgid rewrite \
  && a2ensite default-ssl \
