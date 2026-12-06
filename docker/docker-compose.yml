@@ -1,13 +1,21 @@
+# The project name is pinned so that the container and the volume keep their
+# names regardless of the directory the Compose file is used from.
+name: hmd621_monitoring
+
 services:
   nagios:
     build: ./nagios
-    image: hmd621/nagios-core:4.5.14
+    # The CI pipeline builds into a separate tag, so the production image is
+    # never replaced by a build.
+    image: ${NAGIOS_IMAGE:-hmd621/nagios-core:4.5.14}
     container_name: hmd621-nagios
     restart: unless-stopped
     # Host networking: SNMP requests leave the host with its own address (10.7.99.103),
     # and Apache sees the real client addresses.
     network_mode: host
-    env_file: .env
+    # The secret file can be kept outside the workspace. The CI pipeline sets
+    # NAGIOS_ENV_FILE to a temporary file, a manual deployment uses .env.
+    env_file: ${NAGIOS_ENV_FILE:-.env}
     volumes:
       - ../nagios/conf.d:/usr/local/nagios/etc/conf.d:ro
       - ./certs:/certs

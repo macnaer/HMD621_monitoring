@@ -18,6 +18,7 @@ Phase 1 covers one device: a Cisco ISR4431/K9 running IOS-XE 17.9.5a at `10.7.0.
 | CPU check (80/90%) | Implemented, OID index confirmed, server verification pending |
 | Interface checks (Gi0/0/0, Gi0/0/1, Service-Engine0/4/0) | Implemented, server verification pending |
 | Temperature check | Not supported by the ISR4431 (SNMP reports no object) |
+| Jenkins pipeline (build and validation) | Implemented, the Jenkins job is not configured yet |
 | Thruk web interface | Decided in [ADR 0002](docs/adr/0002-thruk-livestatus.md), implementation pending |
 | Telegram notifications | Deferred |
 | LibreNMS and SNMP traps | Deferred |
@@ -27,6 +28,7 @@ Phase 1 covers one device: a Cisco ISR4431/K9 running IOS-XE 17.9.5a at `10.7.0.
 
 ```
 AGENTS.md               Rules for AI agents working in this repository
+Jenkinsfile             Build and validation pipeline for the Jenkins agent
 .opencode/skills/       Project agent skills
 docker/
   docker-compose.yml    Nagios service definition
@@ -34,6 +36,7 @@ docker/
   nagios/               Dockerfile, entrypoint, supervisord, check plugins
 docs/
   adr/                  Architecture decision records
+  ci-cd.md              The Jenkins pipeline, its stages, the secrets
   runbooks/             Server setup and operations
 nagios/
   conf.d/               Nagios object configuration, mounted into the container
@@ -45,6 +48,8 @@ nagios/
 Server setup and operations: [docs/runbooks/server-setup.md](docs/runbooks/server-setup.md).
 
 Phase 1 decisions: [docs/adr/0001-monitoring-stack.md](docs/adr/0001-monitoring-stack.md).
+
+The Jenkins pipeline: [docs/ci-cd.md](docs/ci-cd.md).
 
 ## Contributing
 

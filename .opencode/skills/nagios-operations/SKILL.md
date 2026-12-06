@@ -21,6 +21,7 @@ The operator runs these commands on the server. The agent has no server access a
 | Status | `docker compose ps` |
 | Logs | `docker compose logs --tail=100 nagios` |
 | Validate configuration | `docker compose exec nagios /usr/local/nagios/bin/nagios -v /usr/local/nagios/etc/nagios.cfg` |
+| Validate without touching the running container | `docker compose run --rm --no-deps nagios validate` |
 | Restart after a valid change | `docker compose restart nagios` |
 | Change the admin password | Edit `NAGIOS_ADMIN_PASSWORD` in `.env`, then run `docker compose up -d` |
 | Regenerate the certificate | `rm -f certs/nagios.crt certs/nagios.key`, then `docker compose restart nagios` |
@@ -34,6 +35,7 @@ ADR 0002 (`docs/adr/0002-thruk-livestatus.md`) decides the UI stack: a separate 
 - Validate with `nagios -v` before every restart. Do not restart after a failed validation.
 - The container name is `hmd621-nagios`. Do not stop, remove, or change containers that this project does not own.
 - Never print `.env` values or the SNMP community in the chat. To check that a variable is set, use a command such as `grep -c '^SNMP_RO_COMMUNITY=' .env`.
+- The Jenkins pipeline builds and validates, it never deploys. See the `ci-cd` skill.
 
 ## Troubleshooting
 
