@@ -132,8 +132,8 @@ pipeline {
         // Telegram notification about the build result.
         //
         // The bot token and the chat id come from the Jenkins credential store
-        // as Secret text credentials with the ids TELEGRAM_TOKEN_HMD621 and
-        // CHAT_ID_HMD621. The notification never influences the build result.
+        // as Secret text credentials with the ids TELEGRAM_TOKEN_MD621 and
+        // CHAT_ID_ MD621. The notification never influences the build result.
         try {
           def result = currentBuild.result ?: 'SUCCESS'
           def icon = result == 'SUCCESS' ? '✅' : (result == 'ABORTED' ? '⚠️' : '❌')
@@ -158,8 +158,8 @@ pipeline {
             echo "Could not read the commit hash: ${gitError}"
           }
           withCredentials([
-            string(credentialsId: 'TELEGRAM_TOKEN_HMD621', variable: 'TELEGRAM_TOKEN_HMD621'),
-            string(credentialsId: 'CHAT_ID_HMD621', variable: 'TELEGRAM_CHAT_ID_HMD621')
+            string(credentialsId: 'TELEGRAM_TOKEN_MD621', variable: 'TELEGRAM_TOKEN_MD621'),
+            string(credentialsId: 'CHAT_ID_HMD621', variable: 'CHAT_ID_HMD621')
           ]) {
             withEnv([
               "TELEGRAM_ICON=${icon}",
@@ -181,7 +181,7 @@ pipeline {
                   "\$TELEGRAM_ICON" "\$TELEGRAM_JOB" "\$TELEGRAM_BUILD" \\
                   "\$TELEGRAM_BRANCH" "\$TELEGRAM_COMMIT" "\$TELEGRAM_RESULT" > "\$message_file"
                 printf 'url = "https://api.telegram.org/bot%s/sendMessage"\\ndata-urlencode = "chat_id=%s"\\n' \\
-                  "\$TELEGRAM_TOKEN_HMD621" "\$TELEGRAM_CHAT_ID_HMD621" > "\$config_file"
+                  "\$TELEGRAM_TOKEN_MD621" "\$TELEGRAM_CHAT_ID_MD621" > "\$config_file"
                 curl -sS -f --max-time 20 --config "\$config_file" \\
                   --data-urlencode "text@\$message_file"
               """)
