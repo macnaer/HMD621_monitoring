@@ -95,6 +95,7 @@ Create and maintain skills according to the Agent Skills specification at https:
 ## Nagios configuration
 
 - Object configuration lives in `nagios/conf.d/*.cfg`. The directory is mounted read-only into the container at `/usr/local/nagios/etc/conf.d`.
+- `nagios/conf.d/network-devices.cfg` is generated from `nagios/inventory/devices.yml` by `scripts/render_devices.py`. Never edit it by hand. The inventory mirrors the IPAM and is regenerated with `scripts/sync_ipam.py`, see `docs/inventory.md`. A new device gets the ICMP host check first, its SNMP checks are added after an SNMP walk confirmed the OIDs on that device.
 - Validate before every restart: `docker compose exec nagios /usr/local/nagios/bin/nagios -v /usr/local/nagios/etc/nagios.cfg`. Expect `Total Errors: 0`. Restart with `docker compose restart nagios` only after validation passes.
 - The container is named `hmd621-nagios`. The Compose service name is `nagios`. The Thruk container is named `hmd621-thruk`, its service name is `thruk`.
 - The core loads the Livestatus module from `nagios.cfg` (`broker_module=/usr/local/nagios/libexec/livestatus.o /run/livestatus/live.sock`). The socket is the only interface between the core and Thruk, there is no TCP listener for Livestatus.

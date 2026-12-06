@@ -122,6 +122,22 @@ docker compose exec nagios /usr/local/nagios/bin/nagios -v /usr/local/nagios/etc
 docker compose restart nagios
 ```
 
+## The inventory and the hostgroups
+
+The network devices come from the IPAM at `http://10.7.99.101:8000/api/ip-addresses/`. The reviewed mirror is `nagios/inventory/devices.yml`, the Nagios configuration is generated from it:
+
+```bash
+cd ~/HMD621_monitoring
+python3 scripts/sync_ipam.py                       # report: the IPAM against the inventory
+python3 scripts/sync_ipam.py --emit >> nagios/inventory/devices.yml   # add missing devices, disabled by default
+python3 scripts/render_devices.py                  # regenerate nagios/conf.d/network-devices.cfg
+git diff
+```
+
+Review the diff, remove unwanted fragments, then commit and open a pull request. A device becomes active when its `enabled` switches to true after its address is approved and its reachability from the monitoring host is confirmed. The details and the rendering rules are in [docs/inventory.md](../inventory.md).
+
+The generated file `nagios/conf.d/network-devices.cfg` is never edited by hand.
+
 ## Continuous integration
 
 A Jenkins pipeline builds the images and validates the object configuration. It never deploys, so the steps in this runbook stay the way to deploy.
