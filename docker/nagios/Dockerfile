@@ -64,12 +64,15 @@ RUN cd /tmp/build \
 # The livestatus module gives Thruk read access to the running core, see
 # docs/adr/0002-thruk-livestatus.md. The socket path is the shared volume
 # that the Compose file mounts into the Nagios and the Thruk container.
+# The dependency tracking is disabled: the generated Makefile includes about
+# a hundred .deps/*.Po files that have no rule of their own, and make stops
+# on the first missing one. A one shot build in Docker does not need them.
 RUN cd /tmp/build \
  && wget -q "https://github.com/EdCa361/mk_livestatus-for-Nagios-4.5.X/archive/${MK_LIVESTATUS_COMMIT}.tar.gz" \
  && echo "${MK_LIVESTATUS_SHA256}  ${MK_LIVESTATUS_COMMIT}.tar.gz" | sha256sum -c - \
  && tar xzf "${MK_LIVESTATUS_COMMIT}.tar.gz" \
  && cd "mk_livestatus-for-Nagios-4.5.X-${MK_LIVESTATUS_COMMIT}" \
- && ./configure \
+ && ./configure --disable-dependency-tracking \
  && make -j"$(nproc)" \
  && install -m 0755 src/livestatus.o /usr/local/nagios/libexec/livestatus.o \
  && echo "broker_module=/usr/local/nagios/libexec/livestatus.o /run/livestatus/live.sock" >> /usr/local/nagios/etc/nagios.cfg \
