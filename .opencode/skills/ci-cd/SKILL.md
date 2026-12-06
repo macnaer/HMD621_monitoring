@@ -50,11 +50,11 @@ notification. The notification never influences the build result.
 
 | Credential ID | Content |
 |---|---|
-| `NAGIOS_ADMIN_USER_HMD621` | the Nagios web interface user |
-| `NAGIOS_ADMIN_PASSWORD_HMD621` | the Nagios web interface password |
-| `SNMP_RO_COMMUNITY_HMD621` | the SNMPv2c read-only community |
-| `TELEGRAM_TOKEN_HMD621` | the Telegram bot token for build notifications |
-| `CHAT_ID_HMD621` | the chat id for build notifications |
+| `NAGIOS_ADMIN_USER_MD621` | the Nagios web interface user |
+| `NAGIOS_ADMIN_PASSWORD_MD621` | the Nagios web interface password |
+| `SNMP_RO_COMMUNITY_MD621` | the SNMPv2c read-only community |
+| `TELEGRAM_TOKEN_MD621` | the Telegram bot token for build notifications |
+| `CHAT_ID_MD621` | the chat id for build notifications |
 
 The values have to match `docker/.env` on the server. The pipeline never reads
 `docker/.env`.

@@ -47,9 +47,9 @@ The secret values never reach the workspace, the command line or the build log.
 
 | Source | Value |
 | --- | --- |
-| Jenkins credential `NAGIOS_ADMIN_USER_HMD621` | `NAGIOS_ADMIN_USER` |
-| Jenkins credential `NAGIOS_ADMIN_PASSWORD_HMD621` | `NAGIOS_ADMIN_PASSWORD` |
-| Jenkins credential `SNMP_RO_COMMUNITY_HMD621` | `SNMP_RO_COMMUNITY` |
+| Jenkins credential `NAGIOS_ADMIN_USER_MD621` | `NAGIOS_ADMIN_USER` |
+| Jenkins credential `NAGIOS_ADMIN_PASSWORD_MD621` | `NAGIOS_ADMIN_PASSWORD` |
+| Jenkins credential `SNMP_RO_COMMUNITY_MD621` | `SNMP_RO_COMMUNITY` |
 | `CERT_IP` in the pipeline | `CERT_IP` |
 
 The `Prepare secrets` stage creates the file with `mktemp`, so the name is
@@ -111,11 +111,11 @@ Secret text credentials:
 
 | Credential ID | Content |
 | --- | --- |
-| `TELEGRAM_TOKEN_HMD621` | the Telegram bot token |
-| `CHAT_ID_HMD621` | the chat id that receives the messages |
+| `TELEGRAM_TOKEN_MD621` | the Telegram bot token |
+| `CHAT_ID_MD621` | the chat id that receives the messages |
 
-The pipeline binds them to the variables `TELEGRAM_TOKEN_HMD621` and
-`TELEGRAM_CHAT_ID_HMD621`.
+The pipeline binds them to the variables `TELEGRAM_TOKEN_MD621` and
+`TELEGRAM_CHAT_ID_MD621`.
 
 The notification never influences the build result. A missing credential, a
 wrong token or an unreachable Telegram API only adds a
