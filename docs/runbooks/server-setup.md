@@ -122,6 +122,8 @@ docker compose exec nagios /usr/local/nagios/bin/nagios -v /usr/local/nagios/etc
 docker compose restart nagios
 ```
 
+The entrypoint normalizes the modes of the configuration files at every start, so the umask of the checkout on the server does not matter. The container exits before the core starts when the validation fails, it comes back with the restart policy after the configuration is fixed.
+
 ## The inventory and the hostgroups
 
 The network devices come from the IPAM at `http://10.7.99.101:8000/api/ip-addresses/`. The reviewed mirror is `nagios/inventory/devices.yml`, the Nagios configuration is generated from it:
