@@ -61,9 +61,9 @@ pipeline {
         script {
           env.SECRETS_FILE = sh(script: 'mktemp --tmpdir hmd621-ci-XXXXXX', returnStdout: true).trim()
           withCredentials([
-            string(credentialsId: 'NAGIOS_ADMIN_USER_HMD621', variable: 'NAGIOS_ADMIN_USER'),
-            string(credentialsId: 'NAGIOS_ADMIN_PASSWORD_HMD621', variable: 'NAGIOS_ADMIN_PASSWORD'),
-            string(credentialsId: 'SNMP_RO_COMMUNITY_HMD621', variable: 'SNMP_RO_COMMUNITY')
+            string(credentialsId: 'NAGIOS_ADMIN_USER_MD621', variable: 'NAGIOS_ADMIN_USER'),
+            string(credentialsId: 'NAGIOS_ADMIN_PASSWORD_MD621', variable: 'NAGIOS_ADMIN_PASSWORD'),
+            string(credentialsId: 'SNMP_RO_COMMUNITY_MD621', variable: 'SNMP_RO_COMMUNITY')
           ]) {
             withEnv(["SECRETS_FILE=${env.SECRETS_FILE}"]) {
               sh '''
@@ -133,7 +133,7 @@ pipeline {
         //
         // The bot token and the chat id come from the Jenkins credential store
         // as Secret text credentials with the ids TELEGRAM_TOKEN_MD621 and
-        // CHAT_ID_ MD621. The notification never influences the build result.
+        // CHAT_ID_MD621. The notification never influences the build result.
         try {
           def result = currentBuild.result ?: 'SUCCESS'
           def icon = result == 'SUCCESS' ? '✅' : (result == 'ABORTED' ? '⚠️' : '❌')
@@ -159,7 +159,7 @@ pipeline {
           }
           withCredentials([
             string(credentialsId: 'TELEGRAM_TOKEN_MD621', variable: 'TELEGRAM_TOKEN_MD621'),
-            string(credentialsId: 'CHAT_ID_HMD621', variable: 'CHAT_ID_HMD621')
+            string(credentialsId: 'CHAT_ID_MD621', variable: 'TELEGRAM_CHAT_ID_MD621')
           ]) {
             withEnv([
               "TELEGRAM_ICON=${icon}",
