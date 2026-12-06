@@ -33,3 +33,123 @@ devices:
     ipam_address: 10.5.5.2
     ipam_tags: [cisco, router]
     hostgroups: [network_devices, cisco_routers]
+  - id: cap.floor1-kz.academy
+    alias: cap.floor1-kz.academy
+    kind: network
+    vendor: mikrotik
+    address: 172.16.0.4
+    enabled: false
+    snmp_profile: network_ro
+    ipam_address: 172.16.0.4
+    ipam_tags: [mikrotik, routeros-7, WI-FI]
+    hostgroups: [network_devices, mikrotik_wifi_caps]
+  - id: cap.floor1.academy
+    alias: cap.floor1.academy
+    kind: network
+    vendor: mikrotik
+    address: 172.16.0.1
+    enabled: false
+    snmp_profile: network_ro
+    ipam_address: 172.16.0.1
+    ipam_tags: [mikrotik, WI-FI]
+    hostgroups: [network_devices, mikrotik_wifi_caps]
+  - id: cap.floor1.school
+    alias: cap.floor1.school
+    kind: network
+    vendor: mikrotik
+    address: 192.168.0.1
+    enabled: false
+    snmp_profile: network_ro
+    ipam_address: 192.168.0.1
+    ipam_tags: [mikrotik, routeros-7, WI-FI]
+    hostgroups: [network_devices, mikrotik_wifi_caps]
+  - id: cap.floor2.academy
+    alias: cap.floor2.academy
+    kind: network
+    vendor: mikrotik
+    address: 172.16.0.2
+    enabled: false
+    snmp_profile: network_ro
+    ipam_address: 172.16.0.2
+    ipam_tags: [mikrotik, routeros-7, WI-FI]
+    hostgroups: [network_devices, mikrotik_wifi_caps]
+  - id: cap.floor2.school
+    alias: cap.floor2.school
+    kind: network
+    vendor: mikrotik
+    address: 192.168.0.2
+    enabled: false
+    snmp_profile: network_ro
+    ipam_address: 192.168.0.2
+    ipam_tags: [mikrotik, routeros-7, WI-FI]
+    hostgroups: [network_devices, mikrotik_wifi_caps]
+  - id: cap.floor3.academy
+    alias: cap.floor3.academy
+    kind: network
+    vendor: mikrotik
+    address: 172.16.0.3
+    enabled: false
+    snmp_profile: network_ro
+    ipam_address: 172.16.0.3
+    ipam_tags: [mikrotik, routeros-7, WI-FI]
+    hostgroups: [network_devices, mikrotik_wifi_caps]
+  - id: cap.floor4.school
+    alias: cap.floor4.school
+    kind: network
+    vendor: mikrotik
+    address: 192.168.0.4
+    enabled: false
+    snmp_profile: network_ro
+    ipam_address: 192.168.0.4
+    ipam_tags: [mikrotik, routeros-7, WI-FI]
+    hostgroups: [network_devices, mikrotik_wifi_caps]
+  - id: gw1.academy
+    alias: gw1.academy
+    kind: network
+    vendor: mikrotik
+    address: 10.5.5.1
+    enabled: false
+    snmp_profile: network_ro
+    ipam_address: 10.5.5.1
+    ipam_tags: [ios, mikrotik, router, routeros-7]
+    hostgroups: [network_devices, mikrotik_routers]
+  - id: sw3.academy
+    alias: sw3.academy
+    kind: network
+    vendor: cisco
+    address: 10.7.99.6
+    enabled: false
+    snmp_profile: network_ro
+    ipam_address: 10.7.99.6
+    ipam_tags: [cisco, ios, switch]
+    hostgroups: [network_devices, cisco_switches]
+  - id: sw3.school
+    alias: sw3.school
+    kind: network
+    vendor: cisco
+    address: 10.7.99.5
+    enabled: false
+    snmp_profile: network_ro
+    ipam_address: 10.7.99.5
+    ipam_tags: [cisco, ios, switch]
+    hostgroups: [network_devices, cisco_switches]
+  - id: wifi.academy
+    alias: wifi.academy
+    kind: network
+    vendor: mikrotik
+    address: 172.16.1.2
+    enabled: false
+    snmp_profile: network_ro
+    ipam_address: 172.16.1.2
+    ipam_tags: [mikrotik, router, routeros-7, WI-FI]
+    hostgroups: [network_devices, mikrotik_routers, mikrotik_wifi_caps]
+  - id: wifi.school
+    alias: wifi.school
+    kind: network
+    vendor: mikrotik
+    address: 192.168.1.2
+    enabled: false
+    snmp_profile: network_ro
+    ipam_address: 192.168.1.2
+    ipam_tags: [mikrotik, router, routeros-7, WI-FI]
+    hostgroups: [network_devices, mikrotik_routers, mikrotik_wifi_caps]
