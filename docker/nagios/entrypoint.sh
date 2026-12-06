@@ -1,6 +1,13 @@
 #!/bin/sh
 set -eu
 
+# The object configuration is bind mounted from the clone on the server. Git
+# creates new files with the umask of the checkout, which can deny the read
+# for the nagios user and break the start. The modes are normalized here, so
+# the start never depends on the umask of whoever pulled the repository.
+chmod 755 /usr/local/nagios/etc/conf.d
+chmod 644 /usr/local/nagios/etc/conf.d/*
+
 # The secrets reach the container as read-only files in /run/secrets. They are
 # kept outside the repository, see docker/secrets/README.md. A command
 # substitution strips the trailing newline, an empty file is caught below.

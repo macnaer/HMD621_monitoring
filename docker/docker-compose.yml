@@ -21,7 +21,10 @@ services:
       - nagios_admin_password
       - snmp_community
     volumes:
-      - ../nagios/conf.d:/usr/local/nagios/etc/conf.d:ro
+      # The object configuration is bind mounted from the clone on the server.
+      # The entrypoint normalizes the file modes, so the mount is writable for
+      # that step. Git creates new files with the umask of the checkout.
+      - ../nagios/conf.d:/usr/local/nagios/etc/conf.d
       - ./certs:/certs
       # The livestatus module of the core writes its socket into the shared
       # volume, Thruk reads it from there, see ADR 0002.
