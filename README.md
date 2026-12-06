@@ -16,6 +16,7 @@ Phase 1 covers one device: a Cisco ISR4431/K9 running IOS-XE 17.9.5a at `10.7.0.
 | Nagios web interface (CGI and PHP) | Implemented, reachable only inside the Docker network |
 | Thruk web interface with Livestatus | Implemented, the primary web interface on `https://10.7.99.103:4433/thruk/` |
 | ICMP, uptime, and memory checks | Implemented, SNMP results pending |
+| Hostgroups and inventory from the IPAM | Implemented, new devices start with the ICMP host check |
 | CPU check (80/90%) | Implemented, OID index confirmed, server verification pending |
 | Interface checks (Gi0/0/0, Gi0/0/1, Service-Engine0/4/0) | Implemented, server verification pending |
 | Temperature check | Not supported by the ISR4431 (SNMP reports no object) |
@@ -30,6 +31,7 @@ Phase 1 covers one device: a Cisco ISR4431/K9 running IOS-XE 17.9.5a at `10.7.0.
 ```
 AGENTS.md               Rules for AI agents working in this repository
 Jenkinsfile             Build and validation pipeline for the Jenkins agent
+scripts/                Inventory synchronisation and rendering scripts
 .opencode/skills/       Project agent skills
 docker/
   docker-compose.yml    Nagios and Thruk service definitions
@@ -39,9 +41,11 @@ docker/
 docs/
   adr/                  Architecture decision records
   ci-cd.md              The Jenkins pipeline, its stages, the secrets
+  inventory.md          The device inventory and the rendering rules
   runbooks/             Server setup and operations
 nagios/
   conf.d/               Nagios object configuration, mounted into the container
+  inventory/            The device inventory, the reviewed mirror of the IPAM
 .github/                Pull request template
 ```
 

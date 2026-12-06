@@ -1,0 +1,35 @@
+schema_version: 1
+
+# The inventory mirrors the IPAM at http://10.7.99.101:8000/api/ip-addresses/.
+# Regenerate the device list with scripts/sync_ipam.py and render the Nagios
+# configuration with scripts/render_devices.py, see docs/inventory.md.
+#
+# Per device:
+#   id            host name in Nagios, the dns_name of the IPAM record
+#   alias         the description shown in the web interface
+#   kind          network or camera, cameras receive ICMP only
+#   vendor        cisco, mikrotik or hikvision, selects the host template
+#   address       the address that Nagios polls
+#   enabled       false until the address is approved for monitoring
+#   snmp_profile  the SNMP credential profile, currently one shared read-only
+#                 community in docker/secrets/snmp_community
+#   ipam_address  the address that the IPAM reports, kept for comparison
+#   ipam_tags     the IPAM tags the device carries, the audit trail of the
+#                 hostgroup classification
+#   hostgroups    the Nagios hostgroups the device belongs to
+#
+# The IPAM also lists workstations tagged pc. They are not monitored and are
+# not part of this inventory.
+
+devices:
+  - id: rtr1.academy
+    alias: rtr1.academy (Cisco ISR4431/K9)
+    model: Cisco ISR4431/K9
+    kind: network
+    vendor: cisco
+    address: 10.7.0.101
+    enabled: true
+    snmp_profile: network_ro
+    ipam_address: 10.5.5.2
+    ipam_tags: [cisco, router]
+    hostgroups: [network_devices, cisco_routers]
