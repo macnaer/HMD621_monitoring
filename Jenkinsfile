@@ -8,9 +8,10 @@
 // Policy:
 //   * every branch is built and validated;
 //   * the production container is never touched;
-//   * secrets come from the Jenkins credential store, are written to a
-//     temporary file with mode 0600 for the run, and are never printed;
-//   * the temporary file is removed after every run, also when the build fails.
+//   * the secret file stays on the server, outside the Jenkins workspace, and
+//     the pipeline only checks that it exists. It never reads the values;
+//   * the only secrets in the Jenkins credential store are the Telegram token
+//     and the chat id of the build notification.
 
 pipeline {
   agent { label 'remote-docker' }
@@ -26,8 +27,13 @@ pipeline {
   environment {
     COMPOSE_PROJECT = 'hmd621_monitoring'
     COMPOSE_DIR     = 'docker'
-    CI_IMAGE        = 'hmd621/nagios-core:ci'
-    CERT_IP         = '10.7.99.103'
+    // The pipeline builds into a separate tag, the production tag
+    // hmd621/nagios-core:4.5.14 stays untouched.
+    NAGIOS_IMAGE    = 'hmd621/nagios-core:ci'
+    // The secret file stays on the monitoring host, outside the Jenkins
+    // workspace. The pipeline only checks that it exists, it never reads the
+    // values. The same file serves the manual deployment.
+    NAGIOS_ENV_FILE = '/home/master/HMD621_monitoring/docker/.env'
   }
 
   stages {
@@ -47,39 +53,27 @@ pipeline {
       steps {
         sh 'docker version'
         sh 'docker compose version'
+        // The secret file lives on the server, outside the Jenkins workspace.
+        // The pipeline checks that it exists and that it holds the required
+        // keys, it never reads the values.
+        sh '''
+          set -eu
+          if [ ! -f "$NAGIOS_ENV_FILE" ]; then
+            echo "The secret file $NAGIOS_ENV_FILE does not exist."
+            echo "Set NAGIOS_ENV_FILE in the Jenkinsfile to the file that holds the secrets."
+            exit 1
+          fi
+          for key in NAGIOS_ADMIN_USER NAGIOS_ADMIN_PASSWORD CERT_IP SNMP_RO_COMMUNITY; do
+            if ! grep -q "^${key}=" "$NAGIOS_ENV_FILE"; then
+              echo "The secret file $NAGIOS_ENV_FILE has no ${key} entry"
+              exit 1
+            fi
+          done
+          echo "The secret file is present and holds all required keys"
+        '''
         // curl runs on the agent host for the Telegram notification below. The
         // notification is optional, so a missing curl must not block the build.
         sh 'command -v curl || echo "curl is missing on the agent, the Telegram notification will fail"'
-      }
-    }
-
-    // The secrets are written to a temporary file for the run. The name comes
-    // from mktemp, so it is unpredictable, and the file is removed in the post
-    // block. The values never reach the workspace, the command line or the log.
-    stage('Prepare secrets') {
-      steps {
-        script {
-          env.SECRETS_FILE = sh(script: 'mktemp --tmpdir hmd621-ci-XXXXXX', returnStdout: true).trim()
-          withCredentials([
-            string(credentialsId: 'NAGIOS_ADMIN_USER_MD621', variable: 'NAGIOS_ADMIN_USER'),
-            string(credentialsId: 'NAGIOS_ADMIN_PASSWORD_MD621', variable: 'NAGIOS_ADMIN_PASSWORD'),
-            string(credentialsId: 'SNMP_RO_COMMUNITY_MD621', variable: 'SNMP_RO_COMMUNITY')
-          ]) {
-            withEnv(["SECRETS_FILE=${env.SECRETS_FILE}"]) {
-              sh '''
-                set -eu
-                umask 077
-                {
-                  printf 'TZ=Europe/Kyiv\\n'
-                  printf 'NAGIOS_ADMIN_USER=%s\\n' "$NAGIOS_ADMIN_USER"
-                  printf 'NAGIOS_ADMIN_PASSWORD=%s\\n' "$NAGIOS_ADMIN_PASSWORD"
-                  printf 'CERT_IP=%s\\n' "$CERT_IP"
-                  printf 'SNMP_RO_COMMUNITY=%s\\n' "$SNMP_RO_COMMUNITY"
-                } > "$SECRETS_FILE"
-              '''
-            }
-          }
-        }
       }
     }
 
@@ -88,8 +82,7 @@ pipeline {
         sh '''
           set -eu
           cd "$COMPOSE_DIR"
-          NAGIOS_ENV_FILE="$SECRETS_FILE" NAGIOS_IMAGE="$CI_IMAGE" \\
-            docker compose -p "$COMPOSE_PROJECT" config -q
+          docker compose -p "$COMPOSE_PROJECT" config -q
         '''
       }
     }
@@ -99,9 +92,8 @@ pipeline {
         sh '''
           set -eu
           cd "$COMPOSE_DIR"
-          docker image rm -f "$CI_IMAGE" || true
-          NAGIOS_ENV_FILE="$SECRETS_FILE" NAGIOS_IMAGE="$CI_IMAGE" \\
-            docker compose -p "$COMPOSE_PROJECT" build
+          docker image rm -f "$NAGIOS_IMAGE" || true
+          docker compose -p "$COMPOSE_PROJECT" build
         '''
       }
     }
@@ -114,8 +106,7 @@ pipeline {
         sh '''
           set -eu
           cd "$COMPOSE_DIR"
-          NAGIOS_ENV_FILE="$SECRETS_FILE" NAGIOS_IMAGE="$CI_IMAGE" \\
-            docker compose -p "$COMPOSE_PROJECT" run --rm --no-deps nagios validate
+          docker compose -p "$COMPOSE_PROJECT" run --rm --no-deps nagios validate
         '''
       }
     }
@@ -124,11 +115,6 @@ pipeline {
   post {
     always {
       script {
-        // Remove the temporary file with the secrets.
-        if (env.SECRETS_FILE) {
-          sh "rm -f '${env.SECRETS_FILE}'"
-        }
-
         // Telegram notification about the build result.
         //
         // The bot token and the chat id come from the Jenkins credential store
